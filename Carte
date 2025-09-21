@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Carte interactive — Voyages</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-sA+e2YkGQYkMZbB8H1fWv1YkG2K2m5s5bQv1gGh2y6k=" crossorigin=""/>
+  <style>
+    html,body,#map { height: 100%; margin: 0; padding: 0; }
+    .legend { background: white; padding: 8px; line-height: 1.6; }
+    .legend .line { display:inline-block; width:36px; height:6px; margin-right:8px; vertical-align:middle }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-o9N1j7kG1b8+vQb2m9mJ3K4Z5s6y1Q2p3Fh3r9q+7+8=" crossorigin=""></script>
+  <script>
+    // --- Données (villes, coordonnées et modes entre étapes) ---
+    const stops = [
+      {name: 'Genève', lat:46.204391, lon:6.143158},
+      {name: 'Istanbul', lat:41.015137, lon:28.979530},
+      {name: 'Hanoi', lat:21.028511, lon:105.804817},
+      {name: 'Cao Bang', lat:22.66568, lon:106.25786},
+      {name: 'Ha Long', lat:20.959902, lon:107.042542},
+      {name: 'Ninh Binh', lat:20.2523, lon:105.983},
+      {name: 'Phong Nha', lat:17.5552645, lon:106.1123041},
+      {name: 'Hue', lat:16.463713, lon:107.590866},
+      {name: 'Da Nang', lat:16.06944, lon:108.20972},
+      {name: 'Hoi An', lat:15.87972, lon:108.33194},
+      {name: 'Nha Trang', lat:12.24507, lon:109.19432},
+      {name: 'Ho Chi Minh City', lat:10.762622, lon:106.660172},
+      {name: 'Cat Tien (park)', lat:11.34722, lon:107.15139},
+      {name: 'Ben Tre', lat:10.24147, lon:106.37585},
+      {name: 'Ho Chi Minh City (retour)', lat:10.762622, lon:106.660172},
+      {name: 'Hanoi (retour)', lat:21.028511, lon:105.804817},
+      {name: 'Istanbul (retour)', lat:41.015137, lon:28.979530},
+      {name: 'Genève (fin)', lat:46.204391, lon:6.143158}
+    ];
+
+    // modes between each consecutive pair (same length = stops.length-1)
+    const modes = [
+      'avion', // Genève -> Istanbul
+      'avion', // Istanbul -> Hanoi
+      'bus',   // Hanoi -> Cao Bang
+      'bus',   // Cao Bang -> Ha Long
+      'taxi',  // Ha Long -> Ninh Binh
+      'bus',   // Ninh Binh -> Phong Nha
+      'taxi',  // Phong Nha -> Hue
+      'scooter', // Hue -> Da Nang
+      'scooter', // Da Nang -> Hoi An
+      'scooter', // Hoi An -> Nha Trang
+      'bus',   // Nha Trang -> Ho Chi Minh
+      'taxi',  // Ho Chi Minh -> Cat Tien
+      'taxi',  // Cat Tien -> Ho Chi Minh
+      'scooter', // Ho Chi Minh -> Ben Tre
+      'scooter', // Ben Tre -> Ho Chi Minh
+      'avion', // Ho Chi Minh -> Hanoi
+      'avion', // Hanoi -> Istanbul
+      'avion'  // Istanbul -> Genève
+    ];
+
+    // color + style per transport
+    const styleByMode = {
+      'avion': {color:'#1f77b4', weight:3, dashArray: '8,8'},
+      'bus': {color:'#ff7f0e', weight:4, dashArray: null},
+      'taxi': {color:'#d62728', weight:3, dashArray: '1,6'},
+      'scooter': {color:'#2ca02c', weight:3, dashArray: '4,6'}
+    };
+
+    // init map
+    const map = L.map('map').setView([16, 107], 5);
+
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 18,
+      attribution: '© OpenStreetMap contributors'
+    }).addTo(map);
+
+    // add markers
+    stops.forEach((s, i) => {
+      const marker = L.circleMarker([s.lat, s.lon], {radius:6, fill:true, fillOpacity:1, color:'#333'}).addTo(map);
+      marker.bindPopup(`<b>${i+1}. ${s.name}</b><br>Coord: ${s.lat.toFixed(5)}, ${s.lon.toFixed(5)}`);
+    });
+
+    // draw legs
+    for (let i=0;i<modes.length;i++){
+      const a = stops[i];
+      const b = stops[i+1];
+      const mode = modes[i];
+      const style = styleByMode[mode] || {color:'#999', weight:3};
+      const latlngs = [ [a.lat,a.lon], [b.lat,b.lon] ];
+      L.polyline(latlngs, style).addTo(map).bindPopup(`<b>${a.name} → ${b.name}</b><br>Mode: ${mode}`);
+    }
+
+    // legend
+    const legend = L.control({position:'topright'});
+    legend.onAdd = function(map){
+      const div = L.DomUtil.create('div','legend');
+      div.innerHTML = '<b>Légende</b><br>' +
+        `<div><span class="line" style="background:${styleByMode.avion.color}; display:inline-block; border-bottom:4px dashed ${styleByMode.avion.color}"></span> Avion</div>`+
+        `<div><span class="line" style="background:${styleByMode.bus.color}"></span> Bus (ou bus de nuit)</div>`+
+        `<div><span class="line" style="background:${styleByMode.taxi.color}; border-bottom:4px dashed ${styleByMode.taxi.color}"></span> Taxi</div>`+
+        `<div><span class="line" style="background:${styleByMode.scooter.color}"></span> Scooter / moto</div>`+
+        `<hr style="margin:6px 0">`+
+        `<div>Conseil: cliquez sur une ligne ou un marqueur pour voir le détail du trajet.</div>`;
+      return div;
+    };
+    legend.addTo(map);
+
+    // fit bounds to all
+    const allLatLng = stops.map(s=>[s.lat,s.lon]);
+    map.fitBounds(allLatLng, {padding:[40,40]});
+  </script>
+</body>
+</html>
